@@ -1,92 +1,71 @@
-const moment = require("moment-timezone");
+const { createCanvas } = require("canvas");
+const fs = require("fs-extra");
+const path = require("path");
 
 module.exports = {
-	config: {
-		name: "daily",
-		version: "1.2",
-		author: "NTKhang",
-		countDown: 5,
-		role: 0,
-		description: {
-			vi: "Nhận quà hàng ngày",
-			en: "Receive daily gift"
-		},
-		category: "game",
-		guide: {
-			vi: "   {pn}: Nhận quà hàng ngày"
-				+ "\n   {pn} info: Xem thông tin quà hàng ngày",
-			en: "   {pn}"
-				+ "\n   {pn} info: View daily gift information"
-		},
-		envConfig: {
-			rewardFirstDay: {
-				coin: 100,
-				exp: 10
-			}
-		}
-	},
+  config: {
+    name: "daily",
+    version: "2.0",
+    author: "Karli Kitoko",
+    role: 0,
+    category: "game",
+    description: "Daily TERRE PROMISE",
+    guide: "{pn}"
+  },
+  onStart: async function ({ api, event, usersData }) {
+    const { senderID, threadID } = event;
+    const user = await usersData.get(senderID);
 
-	langs: {
-		vi: {
-			monday: "Thứ 2",
-			tuesday: "Thứ 3",
-			wednesday: "Thứ 4",
-			thursday: "Thứ 5",
-			friday: "Thứ 6",
-			saturday: "Thứ 7",
-			sunday: "Chủ nhật",
-			alreadyReceived: "Bạn đã nhận quà rồi",
-			received: "Bạn đã nhận được %1 coin và %2 exp"
-		},
-		en: {
-			monday: "Monday",
-			tuesday: "Tuesday",
-			wednesday: "Wednesday",
-			thursday: "Thursday",
-			friday: "Friday",
-			saturday: "Saturday",
-			sunday: "Sunday",
-			alreadyReceived: "You have already received the gift",
-			received: "You have received %1 coin and %2 exp"
-		}
-	},
+    const now = Date.now();
+    const last = user.data?.lastDaily || 0;
+    const cooldown = 24 * 60 * 60 * 1000; // 24h
 
-	onStart: async function ({ args, message, event, envCommands, usersData, commandName, getLang }) {
-		const reward = envCommands[commandName].rewardFirstDay;
-		if (args[0] == "info") {
-			let msg = "";
-			for (let i = 1; i < 8; i++) {
-				const getCoin = Math.floor(reward.coin * (1 + 20 / 100) ** ((i == 0 ? 7 : i) - 1));
-				const getExp = Math.floor(reward.exp * (1 + 20 / 100) ** ((i == 0 ? 7 : i) - 1));
-				const day = i == 7 ? getLang("sunday") :
-					i == 6 ? getLang("saturday") :
-						i == 5 ? getLang("friday") :
-							i == 4 ? getLang("thursday") :
-								i == 3 ? getLang("wednesday") :
-									i == 2 ? getLang("tuesday") :
-										getLang("monday");
-				msg += `${day}: ${getCoin} coin, ${getExp} exp\n`;
-			}
-			return message.reply(msg);
-		}
+    if (now - last < cooldown) {
+      const rest = cooldown - (now - last);
+      const h = Math.floor(rest / 3600000);
+      const m = Math.floor((rest % 3600000) / 60000);
+      return api.sendMessage(`⏳ Tu as déjà pris ton daily ! Reviens dans ${h}h ${m}m`, threadID);
+    }
 
-		const dateTime = moment.tz("Asia/Ho_Chi_Minh").format("DD/MM/YYYY");
-		const date = new Date();
-		const currentDay = date.getDay(); // 0: sunday, 1: monday, 2: tuesday, 3: wednesday, 4: thursday, 5: friday, 6: saturday
-		const { senderID } = event;
+    const reward = Math.floor(Math.random() * 500) + 500; // 500 à 1000$
+    const newMoney = (user.money || 0) + reward;
+    await usersData.set(senderID, { money: newMoney, data: { ...user.data, lastDaily: now } });
 
-		const userData = await usersData.get(senderID);
-		if (userData.data.lastTimeGetReward === dateTime)
-			return message.reply(getLang("alreadyReceived"));
+    // IMAGE
+    const canvas = createCanvas(800, 450);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#1a0033";
+    ctx.fillRect(0, 0, 800, 450);
+    ctx.strokeStyle = "#FFD700";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(15, 15, 770, 420);
 
-		const getCoin = Math.floor(reward.coin * (1 + 20 / 100) ** ((currentDay == 0 ? 7 : currentDay) - 1));
-		const getExp = Math.floor(reward.exp * (1 + 20 / 100) ** ((currentDay == 0 ? 7 : currentDay) - 1));
-		userData.data.lastTimeGetReward = dateTime;
-		await usersData.set(senderID, {
-			money: userData.money + getCoin,
-			exp: userData.exp + getExp,
-			data: userData.data
-		});
-		message.reply(getLang("received", getCoin, getExp));
-	}
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#FFD700";
+    ctx.font = "bold 42px Arial";
+    ctx.fillText("🔮 TERRE PROMISE 🔮", 400, 80);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 30px Arial";
+    ctx.fillText("🎁 DAILY BONUS 🎁", 400, 130);
+    ctx.font = "90px Arial";
+    ctx.fillText("💰💰💰", 400, 250);
+    ctx.fillStyle = "#00FF00";
+    ctx.font = "bold 38px Arial";
+    ctx.fillText(`+${reward}$`, 400, 320);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 26px Arial";
+    ctx.fillText(`💰 Solde : ${newMoney}$`, 400, 370);
+    ctx.fillStyle = "#FFD700";
+    ctx.font = "20px Arial";
+    ctx.fillText("👑 Maître : Karli Kitoko", 400, 410);
+
+    const imgPath = path.join(__dirname, "cache", `daily_${senderID}.png`);
+    await fs.ensureDir(path.join(__dirname, "cache"));
+    fs.writeFileSync(imgPath, canvas.toBuffer("image/png"));
+
+    return api.sendMessage({
+      body: `🎉 DAILY ! Tu as reçu +${reward}$\n💰 Solde : ${newMoney}$`,
+      attachment: fs.createReadStream(imgPath)
+    }, threadID, () => fs.unlinkSync(imgPath));
+  }
 };
