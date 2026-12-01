@@ -1,83 +1,124 @@
-const { getPrefix } = global.utils;
-const { commands } = global.GoatBot;
-
 module.exports = {
   config: {
     name: "help",
-    version: "3.0",
-    author: "KARLI",
+    aliases: ["menu", "aide", "cmds"],
+    version: "2.0",
+    author: "Karli Kitoko",
     countDown: 5,
     role: 0,
-    description: { en: "Liste des commandes" },
-    category: "infos",
-    guide: { en: "{pn}help | {pn}help <commande>" }
-  },
-  langs: {
-    en: {
-      help: "%1",
-      commandNotFound: "Commande \"%1\" introuvable",
-      usage: "Mode d'emploi"
+    description: {
+      fr: "Afficher le menu des commandes ou les détails d'une commande",
+      en: "Show commands list or command details"
     },
-    fr: {
-      help: "%1",
-      commandNotFound: "Commande \"%1\" introuvable",
-      usage: "Mode d'emploi"
+    category: "infos",
+    guide: {
+      fr: "{pn} : afficher toutes les commandes\n{pn} <commande> : détails d'une commande\n{pn} <commande> -u : mode d'emploi",
+      en: "{pn} : show all commands\n{pn} <command> : command info\n{pn} <command> -u : usage guide"
     }
   },
-  onStart: async function ({ message, args, event, api, getLang }) {
-    const prefix = getPrefix(event.threadID);
-    function small(t){
-      const m={a:'ᴀ',b:'ʙ',c:'ᴄ',d:'ᴅ',e:'ᴇ',f:'ғ',g:'ɢ',h:'ʜ',i:'ɪ',j:'ᴊ',k:'ᴋ',l:'ʟ',m:'ᴍ',n:'ɴ',o:'ᴏ',p:'ᴘ',q:'ǫ',r:'ʀ',s:'ꜱ',t:'ᴛ',u:'ᴜ',v:'ᴠ',w:'ᴡ',x:'x',y:'ʏ',z:'ᴢ'};
-      return t.toLowerCase().split('').map(c=>m[c]||c).join('');
-    }
 
-    // ===== SI TU FAIS !help <commande> =====
-    if(args[0]){
-      const cmd = commands.get(args[0].toLowerCase());
-      if(!cmd) return message.reply(getLang("commandNotFound", args[0]));
-      let name = "Ami";
-      try{ const u = await api.getUserInfo(event.senderID); name = u[event.senderID]?.name || "Ami"; }catch{}
-      return message.reply(`🔮✨🌟 𝙏𝙀𝙍𝙍𝙀 𝙋𝙍𝙊𝙈𝙄𝙎𝙀 🌟✨🔮\n💠━━━━━━━━━━━━━━━━━━━━━━💠\n📖 ɴᴏᴛɪꜰɪᴄᴀᴛɪᴏɴ : ᴀɴᴀʟʏꜱᴇ ᴅᴇ́ᴛᴀɪʟʟᴇ́ᴇ.\n\n╭──〔 🔮 ${small(cmd.config.name)} 〕\n┃ 📖 ${cmd.config.description?.en || "Pas de description"}\n┃ 🗂️ ᴄᴀᴛᴇ́ɢᴏʀɪᴇ : ${small(cmd.config.category || "autre")}\n┃ ⚡ ᴜꜱᴀɢᴇ : ${prefix}${cmd.config.name}\n╰─────────────\n\n👑 ᴍᴀɪ̂ᴛʀᴇ : ᴋᴀʀʟɪ ᴋɪᴛᴏᴋᴏ`);
-    }
+  onStart: async function ({ message, args, event, usersData, role }) {
+    const { threadID, senderID } = event;
+    const { commands, aliases } = global.GoatBot;
+    const prefix = global.utils?.getPrefix
+      ? global.utils.getPrefix(threadID)
+      : (global.GoatBot.config?.prefix || "!");
 
-    // ===== !help NORMAL - STYLE RAPHAEL + TERRE PROMISE =====
-    let userName = "Ami";
-    try{ const u = await api.getUserInfo(event.senderID); userName = u[event.senderID]?.name || "Ami"; }catch{}
+    let userName = "Voyageur";
+    try {
+      userName = (await usersData.getName(senderID)) || "Voyageur";
+    } catch (_) {}
 
-    const cats={};
-    for(const [name, cmd] of commands){
-      const cat=(cmd.config.category||"autre").toLowerCase();
-      if(!cats[cat]) cats[cat]=[];
-      cats[cat].push(name);
-    }
-
-    const emojiMap={
-      administration:"🛡️", amour:"💞", anime:"🌸", casino:"🎰",
-      configuration:"⚙️", "contact admin":"📞", "contacts admin":"📞", divertissement:"🎉",
-      economie:"💰", "économie":"💰", groupe:"💬", ia:"🤖",
-      images:"🖼️", image:"🖼️", infos:"ℹ️", info:"ℹ️",
-      jeux:"🎮", game:"🎮", logiciels:"💻", software:"💻",
-      medias:"📺", "médias":"📺", media:"📺", niveaux:"🏆", rank:"🏆",
-      outils:"🧰", tools:"🧰", personnalise:"✨", "personnalisé":"✨", custom:"✨",
-      proprietaire:"👑", "propriétaire":"👑", owner:"👑",
-      rpg:"⚔️", "sans prefixe":"⚡", "sans préfixe":"⚡",
-      systeme:"🖥️", "système":"🖥️", texte:"📝", wiki:"📚",
-      "box chat":"💬", config:"⚙️", economy:"💰", fun:"🎉",
-      other:"🧰", utility:"🔧"
+    const getDesc = (cmd) => {
+      const d = cmd.config.description || cmd.config.shortDescription;
+      if (!d) return "Aucune description disponible.";
+      if (typeof d === "string") return d;
+      return d.fr || d.en || d.vi || Object.values(d)[0] || "Aucune description.";
     };
 
-    let body=`💬 ʀᴇ́ᴘᴏɴꜱᴇ : ${small(userName)}, ᴠᴏɪᴄɪ ʟᴇꜱ ${commands.size} ᴄᴏᴍᴍᴀɴᴅᴇꜱ ᴀ̀ ᴛᴀ ᴅɪꜱᴘᴏꜱɪᴛɪᴏɴ, ʀᴇ́ᴘᴀʀᴛɪᴇꜱ ᴇɴ ${Object.keys(cats).length} ᴄᴀᴛᴇ́ɢᴏʀɪᴇꜱ ✨\n\n`;
-    for(const cat of Object.keys(cats).sort()){
-      const list=cats[cat].sort();
-      const emoji=emojiMap[cat]||"✨";
-      body+=`╭──〔 ${emoji} ${small(cat)} 〕· ${list.length}\n`;
-      for(let i=0;i<list.length;i+=3){
-        body+=`┃ ${list.slice(i,i+3).map(n=>`✧ ${small(n)}`).join("  ")}\n`;
-      }
-      body+=`╰─────────────\n\n`;
-    }
-    body+=`╭━━〔 📊 ʀᴇɢɪꜱᴛʀᴇ 〕\n┃ 🧩 ᴄᴏᴍᴍᴀɴᴅᴇꜱ : ${commands.size}\n┃ 🗂️ ᴄᴀᴛᴇ́ɢᴏʀɪᴇꜱ : ${Object.keys(cats).length}\n┃ ⚡ ᴘʀᴇ́ꜰɪxᴇ : ${prefix}\n┣━━━━━━━━━━━━━━━━━━━━━\n┃ 🔍 ${prefix}ʜᴇʟᴘ <ᴄᴏᴍᴍᴀɴᴅᴇ> : ᴀɴᴀʟʏꜱᴇ ᴅᴇ́ᴛᴀɪʟʟᴇ́ᴇ\n┃ 📘 ${prefix}ʜᴇʟᴘ <ᴄᴏᴍᴍᴀɴᴅᴇ> -ᴜ : ᴍᴏᴅᴇ ᴅ'ᴇᴍᴘʟᴏɪ\n╰━━━━━━━━━━━━━━━━━━━━━\n👑 ᴍᴀɪ̂ᴛʀᴇ : ᴋᴀʀʟɪ ᴋɪᴛᴏᴋᴏ`;
+    const getGuide = (cmd, cmdName) => {
+      const g = cmd.config.guide;
+      if (!g) return `${prefix}${cmdName}`;
+      let text = typeof g === "string" ? g : (g.fr || g.en || g.vi || Object.values(g)[0] || "");
+      return text.replace(/\{pn\}/g, `${prefix}${cmdName}`).replace(/\{p\}/g, prefix);
+    };
 
-    return message.reply(`🔮✨🌟 𝙏𝙀𝙍𝙍𝙀 𝙋𝙍𝙊𝙈𝙄𝙎𝙀 🌟✨🔮\n💠━━━━━━━━━━━━━━━━━━━━━━💠\n📖 ɴᴏᴛɪꜰɪᴄᴀᴛɪᴏɴ : ᴄᴏɴꜱᴜʟᴛᴀᴛɪᴏɴ ᴅᴜ ʀᴇɢɪꜱᴛʀᴇ ᴅᴇꜱ ᴄᴀᴘᴀᴄɪᴛᴇ́ꜱ.\n${body}`);
+    // Affichage détaillé d'une commande : !help <cmd> ou !help <cmd> -u
+    if (args[0] && isNaN(args[0])) {
+      const query = args[0].toLowerCase();
+      const cmd = commands.get(query) || commands.get(aliases.get(query));
+      if (!cmd) {
+        return message.reply(`❌ La commande « ${query} » est introuvable.\nUtilisez ${prefix}help pour voir la liste.`);
+      }
+
+      const cfg = cmd.config;
+      const roleLabels = {
+        0: "Tout le monde",
+        1: "Admins du groupe",
+        2: "Admins du bot (Maître)"
+      };
+
+      if (args[1] === "-u") {
+        return message.reply(
+          `📘 𝗠𝗢𝗗𝗘 𝗗'𝗘𝗠𝗣𝗟𝗢𝗜 — ${cfg.name.toUpperCase()}\n` +
+          `━━━━━━━━━━━━━━━━━━━━\n` +
+          `${getGuide(cmd, cfg.name)}`
+        );
+      }
+
+      const aliasList = cfg.aliases && cfg.aliases.length > 0 ? cfg.aliases.join(", ") : "Aucun";
+      return message.reply(
+        `◈ 𝗔𝗡𝗔𝗟𝗬𝗦𝗘 : ${cfg.name.toUpperCase()} ◈\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `▸ 𝗖𝗮𝘁𝗲́𝗴𝗼𝗿𝗶𝗲 : ${cfg.category || "Autre"}\n` +
+        `▸ 𝗗𝗲𝘀𝗰𝗿𝗶𝗽𝘁𝗶𝗼𝗻 : ${getDesc(cmd)}\n` +
+        `▸ 𝗔𝗹𝗶𝗮𝘀 : ${aliasList}\n` +
+        `▸ 𝗣𝗲𝗿𝗺𝗶𝘀𝘀𝗶𝗼𝗻 : ${roleLabels[cfg.role] || "Utilisateur"}\n` +
+        `▸ 𝗖𝗼𝗼𝗹𝗱𝗼𝘄𝗻 : ${cfg.countDown || 0}s\n` +
+        `▸ 𝗔𝘂𝘁𝗲𝘂𝗿 : ${cfg.author || "Inconnu"} (v${cfg.version || "1.0"})\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `📌 𝗨𝘁𝗶𝗹𝗶𝘀𝗮𝘁𝗶𝗼𝗻 :\n${getGuide(cmd, cfg.name)}`
+      );
+    }
+
+    // Regroupement par catégorie selon le rôle de l'utilisateur
+    const categories = {};
+    let totalVisible = 0;
+
+    for (const [name, cmd] of commands) {
+      if ((cmd.config.role || 0) > role) continue;
+      const cat = (cmd.config.category || "Divers").toUpperCase();
+      if (!categories[cat]) categories[cat] = [];
+      categories[cat].push(name);
+      totalVisible++;
+    }
+
+    const sortedCats = Object.keys(categories).sort();
+    let msg =
+      `╔══════════════════════════╗\n` +
+      `     ⚡ 𝗧𝗘𝗥𝗥𝗘 𝗣𝗥𝗢𝗠𝗜𝗦𝗘 ⚡\n` +
+      `╚══════════════════════════╝\n` +
+      `👤 𝗨𝘁𝗶𝗹𝗶𝘀𝗮𝘁𝗲𝘂𝗿 : ${userName}\n` +
+      `🔑 𝗣𝗿𝗲́𝗳𝗶𝘅𝗲 : [ ${prefix} ]  •  🧩 𝗧𝗼𝘁𝗮𝗹 : ${totalVisible} cmds\n` +
+      `──────────────────────────\n\n`;
+
+    for (const cat of sortedCats) {
+      const list = categories[cat].sort();
+      msg += `◈ ${cat} (${list.length})\n`;
+      // Affichage 3 commandes par ligne pour rester propre sur mobile
+      for (let i = 0; i < list.length; i += 3) {
+        const chunk = list.slice(i, i + 3).map(c => `${prefix}${c}`).join("  •  ");
+        msg += `  ▸ ${chunk}\n`;
+      }
+      msg += `\n`;
+    }
+
+    msg +=
+      `──────────────────────────\n` +
+      `🔎 ${prefix}help <nom> : Détails\n` +
+      `📘 ${prefix}help <nom> -u : Guide d'utilisation\n` +
+      `👑 𝗠𝗮𝗶̂𝘁𝗿𝗲 : 𝗞𝗮𝗿𝗹𝗶 𝗞𝗶𝘁𝗼𝗸𝗼`;
+
+    return message.reply(msg);
   }
 };
