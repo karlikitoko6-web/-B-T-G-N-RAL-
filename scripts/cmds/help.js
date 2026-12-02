@@ -2,7 +2,7 @@ module.exports = {
   config: {
     name: "help",
     aliases: ["menu", "aide", "nova"],
-    version: "8.0",
+    version: "8.1",
     author: "TERRE PROMISE",
     countDown: 5,
     role: 0,
@@ -13,11 +13,10 @@ module.exports = {
   },
 
   onStart: async function ({ message, args, prefix }) {
-    const { getStreamFromURL } = global.utils;
     const commands = global.GoatBot.commands;
     const command = commands.get(args[0]?.toLowerCase());
 
-    // ── !help <commande> → détail d'une commande ──
+    // ── !help <commande> ──
     if (command) {
       const c = command.config;
       return message.reply(
@@ -36,10 +35,10 @@ module.exports = {
       );
     }
 
-    // ── !help → menu auto avec les vraies commandes ──
+    // ── !help → menu auto ──
     const byCat = {};
     for (const [name, cmd] of commands) {
-      if (name !== cmd.config.name) continue; // évite les doublons alias
+      if (name !== cmd.config.name) continue;
       const cat = (cmd.config.category || "autre").toLowerCase();
       if (!byCat[cat]) byCat[cat] = [];
       byCat[cat].push(cmd.config.name);
@@ -62,8 +61,6 @@ module.exports = {
       const title = cat.toUpperCase();
       const emoji = emojis[cat] || "📦";
       body += `\n${emoji} ${title} · ${list.length}\n`;
-
-      // 3 par ligne, style ✦
       for (let i = 0; i < list.length; i += 3) {
         const chunk = list.slice(i, i + 3);
         const line = chunk.map(n => `✦ ${n}`).join("     ");
@@ -92,9 +89,6 @@ ${body}━━━━━━━━━━━━━━━━━━━━
 
 💜🌠 𝐍𝐎𝐕𝐀 • 𝐁𝐄𝐘𝐎𝐍𝐃 𝐓𝐇𝐄 𝐒𝐓𝐀𝐑𝐒 🌠💜`;
 
-    return message.reply({
-      body: txt,
-      attachment: await getStreamFromURL("https://i.imgur.com/2qWvQ2P.jpeg")
-    });
+    return message.reply(txt);
   }
 };
