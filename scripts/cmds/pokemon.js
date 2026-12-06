@@ -238,4 +238,14 @@ module.exports = {
 
     return sendCard(
       wild,
-      "UN ADVERSAIRE APPARAÎ
+      "UN ADVERSAIRE APPARAÎT !",
+      `🌿 Un Pokémon sauvage arrive !\n\n` +
+      `${wild.emoji} ${wild.name}\n` +
+      `❤️ PV : ${wild.hp}\n` +
+      `⭐ Rareté : ${wild.rarity}\n\n` +
+      `⚔️ !pokemon attaquer\n` +
+      `🎯 !pokemon capturer\n` +
+      `🏃 !pokemon fuir`
+    );
+  }
+};
