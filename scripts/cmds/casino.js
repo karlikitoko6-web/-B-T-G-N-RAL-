@@ -1,1 +1,108 @@
-module.exports = { config: { name: "casino", version: "1.0", author: "Karli", countDown: 5, role: 0, shortDescription: "Jeux de casino", category: "game", guide: "{pn} slot | {pn} roulette rouge | {pn} pile | {pn} de" }, onStart: async function ({ message, args, usersData, event }) { const sub = args[0]?.toLowerCase(); const user = await usersData.get(event.senderID); let money = user.money || 0; if (sub === "slot") { const em = ["🍒","🍋","🔔","⭐","💎","7️⃣"]; const a = em[Math.floor(Math.random()*em.length)]; const b = em[Math.floor(Math.random()*em.length)]; const c = em[Math.floor(Math.random()*em.length)]; let gain = 0; if (a===b && b===c) gain = 500; else if (a===b || b===c || a===c) gain = 100; else gain = -50; await usersData.set(event.senderID, { money: money + gain }); return message.reply(`🎰 MACHINE A SOUS 🎰\n\n| ${a} | ${b} | ${c} |\n\n${gain > 0 ? `TU GAGNES +${gain} $ ! 🎉` : `Tu perds 50 $ 😢`}\nSolde : ${money + gain} $`); } if (sub === "roulette") { const choix = args[1]?.toLowerCase(); const num = Math.floor(Math.random()*37); const couleur = num===0 ? "vert" : num%2===0 ? "noir" : "rouge"; if (choix !== "rouge" && choix !== "noir") return message.reply("Tape : !casino roulette rouge OU !casino roulette noir"); if (choix === couleur) { await usersData.set(event.senderID, { money: money + 200 }); return message.reply(`🎡 ROULETTE : ${num} ${couleur}\nTU GAGNES +200 $ ! 🎉\nSolde : ${money + 200} $`); } else { await usersData.set(event.senderID, { money: money - 100 }); return message.reply(`🎡 ROULETTE : ${num} ${couleur}\nTu perds 100 $ 😢\nSolde : ${money - 100} $`); } } if (sub === "pile" || sub === "face") { const res = Math.random() < 0.5 ? "pile" : "face"; if (res === sub) { await usersData.set(event.senderID, { money: money + 100 }); return message.reply(`🪙 PILE OU FACE : ${res}\nTU GAGNES +100 $ ! 🎉`); } else { await usersData.set(event.senderID, { money: money - 50 }); return message.reply(`🪙 PILE OU FACE : ${res}\nTu perds 50 $ 😢`); } } if (sub === "de") { const d1 = Math.floor(Math.random()*6)+1; const d2 = Math.floor(Math.random()*6)+1; const tot = d1+d2; if (tot >= 9) { await usersData.set(event.senderID, { money: money + 150 }); return message.reply(`🎲 DES : ${d1} + ${d2} = ${tot}\nTU GAGNES +150 $ ! 🎉`); } else { await usersData.set(event.senderID, { money: money - 50 }); return message.reply(`🎲 DES : ${d1} + ${d2} = ${tot}\nTu perds 50 $ 😢 Il fallait 9 ou plus.`); } } return message.reply(`🎰 CASINO TERRE PROMISE 🎰\n\nTape :\n!casino slot - Machine a sous\n!casino roulette rouge - Roulette\n!casino pile - Pile ou Face\n!casino de - Jeu de Des\n\nSolde : ${money} $`); } };
+const { createCanvas } = require("canvas");
+const fs = require("fs-extra");
+const path = require("path");
+
+module.exports = {
+  config: {
+    name: "casino",
+    version: "2.0",
+    author: "Karli Kitoko",
+    role: 0,
+    category: "game",
+    description: "Casino PHÉNIX 🐦‍🔥",
+    guide: "{pn} [mise]"
+  },
+
+  onStart: async function ({ api, event, args, usersData }) {
+    const { senderID, threadID } = event;
+
+    const user = await usersData.get(senderID);
+    const balance = Number(user.money || 0);
+    const bet = Math.floor(Number(args[0]) || 100);
+
+    if (bet < 50) {
+      return api.sendMessage("❌ La mise minimum est de 50 pièces.", threadID);
+    }
+
+    if (bet > balance) {
+      return api.sendMessage("❌ Tu n'as pas assez d'argent !", threadID);
+    }
+
+    const symbols = ["🍒", "🍋", "💎", "🍀", "⭐", "7️⃣"];
+    const slot = [
+      symbols[Math.floor(Math.random() * symbols.length)],
+      symbols[Math.floor(Math.random() * symbols.length)],
+      symbols[Math.floor(Math.random() * symbols.length)]
+    ];
+
+    let gain = 0;
+    let result = "😢 Perdu ! Réessaie.";
+
+    if (slot[0] === slot[1] && slot[1] === slot[2]) {
+      gain = bet * 5;
+      result = "🎉 JACKPOT ! Tu as gagné 5 fois ta mise !";
+    } else if (
+      slot[0] === slot[1] ||
+      slot[1] === slot[2] ||
+      slot[0] === slot[2]
+    ) {
+      gain = bet * 2;
+      result = "🔥 Bravo ! Tu as gagné 2 fois ta mise !";
+    }
+
+    const newBalance = balance - bet + gain;
+
+    await usersData.set(senderID, {
+      money: newBalance,
+      data: user.data || {}
+    });
+
+    const canvas = createCanvas(900, 500);
+    const ctx = canvas.getContext("2d");
+
+    const gradient = ctx.createLinearGradient(0, 0, 900, 500);
+    gradient.addColorStop(0, "#17002e");
+    gradient.addColorStop(1, "#4b0082");
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 900, 500);
+
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 55px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("🐦‍🔥 PHÉNIX CASINO", 450, 90);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(120, 140, 660, 180);
+
+    ctx.fillStyle = "#220044";
+    ctx.font = "bold 100px Arial";
+    ctx.fillText(slot.join("   "), 450, 265);
+
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 35px Arial";
+    ctx.fillText(result, 450, 385);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "28px Arial";
+    ctx.fillText("Mise : " + bet + " pièces", 450, 440);
+
+    const cache = path.join(__dirname, "cache");
+    await fs.ensureDir(cache);
+
+    const imgPath = path.join(cache, `casino_${senderID}_${Date.now()}.png`);
+    await fs.writeFile(imgPath, canvas.toBuffer("image/png"));
+
+    return api.sendMessage({
+      body:
+        `🎰 CASINO PHÉNIX 🐦‍🔥\n\n` +
+        `${result}\n` +
+        `💰 Mise : ${bet}\n` +
+        `💵 Gain : ${gain}\n` +
+        `🪙 Nouveau solde : ${newBalance}`,
+      attachment: fs.createReadStream(imgPath)
+    }, threadID, () => {
+      fs.unlink(imgPath).catch(() => {});
+    });
+  }
+};
