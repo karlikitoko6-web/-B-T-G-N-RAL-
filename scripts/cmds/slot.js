@@ -1,151 +1,176 @@
-// slot.js - TERRE PROMISE SLOT - VERSION PRO
-// Dessin pro : dégradé, lumières, or, ombres
-
-const fs = require("fs");
+const { createCanvas } = require("canvas");
+const fs = require("fs-extra");
 const path = require("path");
-let Canvas;
-try { Canvas = require("@napi-rs/canvas"); }
-catch { Canvas = require("canvas"); }
 
 module.exports = {
   config: {
     name: "slot",
-    version: "3.0",
-    author: "TERRE PROMISE",
-    countDown: 5,
+    version: "2.0",
+    author: "Karli Kitoko",
     role: 0,
-    shortDescription: "Slot PRO en image",
-    longDescription: "Ex: !slot 300",
-    category: "casino",
-    guide: "{pn} <mise>"
+    category: "game",
+    description: "Machine à sous PHÉNIX",
+    guide: "{pn} [mise]"
   },
 
   onStart: async function ({ api, event, args, usersData }) {
-    const senderID = event.senderID;
-    let userData = await usersData.get(senderID);
-    let money = userData.money || 0;
+    const { senderID, threadID } = event;
+    const user = await usersData.get(senderID);
+    const balance = Number(user.money || 0);
+    const bet = Math.floor(Number(args[0]) || 100);
 
-    let texte = (event.body || "").replace(/!slot/i, "").trim().toLowerCase();
-    if (!texte && args[0]) texte = String(args[0]).toLowerCase();
-    if (!texte) texte = "100";
-    texte = texte.replace(/uc/g, "").replace(/\$/g, "").replace(/,/g, "").replace(/ /g, "");
+    if (bet < 50)
+      return api.sendMessage("❌ Mise minimum : 50 pièces.", threadID);
 
-    let mise = 0;
-    if (texte.endsWith("k")) mise = parseInt(texte.replace("k", "")) * 1000;
-    else if (texte.endsWith("m")) mise = parseInt(texte.replace("m", "")) * 1000000;
-    else mise = parseInt(texte);
+    if (bet > balance)
+      return api.sendMessage("❌ Tu n'as pas assez d'argent !", threadID);
 
-    if (isNaN(mise) || mise < 50)
-      return api.sendMessage("❌ Mise minimum 50.\nEx : !slot 300", event.threadID, event.messageID);
-    if (money < mise)
-      return api.sendMessage(`❌ Pas assez !\n💰 Solde : ${money}$\nTape !daily`, event.threadID, event.messageID);
+    const symbols = [
+      { icon: "🍒", name: "Cerise", weight: 28 },
+      { icon: "🍋", name: "Citron", weight: 24 },
+      { icon: "🍀", name: "Trèfle", weight: 18 },
+      { icon: "⭐", name: "Étoile", weight: 14 },
+      { icon: "💎", name: "Diamant", weight: 10 },
+      { icon: "7️⃣", name: "Sept", weight: 6 }
+    ];
 
-    const symboles = ["🍒", "🍋", "🍇", "💎", "⭐", "🔔", "🍊"];
-    const tirer = () => symboles[Math.floor(Math.random() * symboles.length)];
-    let grille = [[tirer(), tirer(), tirer()], [tirer(), tirer(), tirer()], [tirer(), tirer(), tirer()]];
-    let ligne = grille[1];
+    function pickSymbol() {
+      let roll = Math.random() * 100;
+      for (const s of symbols) {
+        roll -= s.weight;
+        if (roll < 0) return s;
+      }
+      return symbols[0];
+    }
 
-    let gain = 0, gagne = false;
-    if (ligne[0] === ligne[1] && ligne[1] === ligne[2]) {
-      gagne = true;
-      if (ligne[0] === "💎") gain = mise * 10;
-      else if (ligne[0] === "⭐") gain = mise * 7;
-      else if (ligne[0] === "🔔") gain = mise * 5;
-      else gain = Math.floor(mise * 2.4);
-      money += gain;
-    } else { money -= mise; gain = -mise; }
-    await usersData.set(senderID, { money });
+    const reels = [pickSymbol(), pickSymbol(), pickSymbol()];
+    let multiplier = 0;
+    let message = "😢 Pas de combinaison. Réessaie !";
 
-    // ===== DESSIN PRO =====
-    const W = 900, H = 1050;
-    const canvas = Canvas.createCanvas(W, H);
+    if (reels.every(s => s.name === "Sept")) {
+      multiplier = 10;
+      message = "👑 JACKPOT PHÉNIX !";
+    } else if (reels.every(s => s.name === "Diamant")) {
+      multiplier = 8;
+      message = "💎 TRIPLE DIAMANT !";
+    } else if (
+      reels[0].name === reels[1].name &&
+      reels[1].name === reels[2].name
+    ) {
+      multiplier = 5;
+      message = "🔥 TRIPLE GAGNANT !";
+    } else if (
+      reels[0].name === reels[1].name ||
+      reels[1].name === reels[2].name ||
+      reels[0].name === reels[2].name
+    ) {
+      multiplier = 2;
+      message = "✨ PAIRE GAGNANTE !";
+    }
+
+    const gain = bet * multiplier;
+    const newBalance = balance - bet + gain;
+
+    await usersData.set(senderID, {
+      money: newBalance,
+      data: { ...(user.data || {}) }
+    });
+
+    const canvas = createCanvas(1000, 650);
     const ctx = canvas.getContext("2d");
 
-    // Fond dégradé rouge profond -> noir
-    let grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#7a1111");
-    grad.addColorStop(0.5, "#3d0808");
-    grad.addColorStop(1, "#1a0202");
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    const bg = ctx.createLinearGradient(0, 0, 1000, 650);
+    bg.addColorStop(0, "#10002b");
+    bg.addColorStop(0.5, "#3c096c");
+    bg.addColorStop(1, "#240046");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 1000, 650);
 
-    // Cadre or double
-    ctx.strokeStyle = "#FFD700"; ctx.lineWidth = 14;
-    ctx.strokeRect(12, 12, W - 24, H - 24);
-    ctx.strokeStyle = "#FFF3A3"; ctx.lineWidth = 3;
-    ctx.strokeRect(28, 28, W - 56, H - 56);
-
-    // Lumières autour
-    for (let x = 50; x < W - 30; x += 55) {
-      for (let y of [45, H - 45]) {
-        ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2);
-        ctx.fillStyle = "#FFE95A"; ctx.shadowColor = "#FFD700"; ctx.shadowBlur = 18; ctx.fill();
-        ctx.shadowBlur = 0;
-      }
+    for (let i = 0; i < 90; i++) {
+      ctx.beginPath();
+      ctx.arc(Math.random() * 1000, Math.random() * 650, 2, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff1a8";
+      ctx.fill();
     }
 
-    // Titre PRO
-    ctx.textAlign = "center"; ctx.shadowColor = "#000"; ctx.shadowBlur = 10;
-    ctx.fillStyle = "#FFD700"; ctx.font = "bold 62px Arial";
-    ctx.fillText("TERRE PROMISE", W / 2, 125);
-    ctx.font = "bold 48px Arial"; ctx.fillStyle = "#FFFFFF";
-    ctx.fillText("SLOT", W / 2, 180);
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = "#FFC107"; ctx.font = "20px Arial";
-    ctx.fillText("★  LUCKY SEVEN DELUXE  ★", W / 2, 215);
+    ctx.strokeStyle = "#ffbe0b";
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.roundRect(45, 35, 910, 580, 38);
+    ctx.stroke();
 
-    // Jackpot
-    ctx.fillStyle = "#000"; ctx.fillRect(210, 235, 480, 52);
-    ctx.strokeStyle = "#FFD700"; ctx.lineWidth = 2; ctx.strokeRect(210, 235, 480, 52);
-    ctx.fillStyle = "#FFD700"; ctx.font = "bold 28px Arial";
-    ctx.fillText(`JACKPOT  •  ${money + 50000}$`, W / 2, 270);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fff1a8";
+    ctx.font = "bold 62px Arial";
+    ctx.fillText("PHÉNIX SLOT", 500, 120);
 
-    // Grille PRO
-    const gx = 105, gy = 310, cw = 225, ch = 165;
-    for (let i = 0; i < 3; i++) {
-      for (let j = 0; j < 3; j++) {
-        let x = gx + j * cw, y = gy + i * ch;
-        // Case avec dégradé blanc
-        let g2 = ctx.createLinearGradient(x, y, x, y + ch);
-        g2.addColorStop(0, i === 1 ? "#FFFBEA" : "#F5F5F5");
-        g2.addColorStop(1, "#D9D9D9");
-        ctx.fillStyle = g2; ctx.fillRect(x, y, cw - 12, ch - 12);
-        ctx.strokeStyle = i === 1 ? "#FFD700" : "#999"; ctx.lineWidth = i === 1 ? 5 : 2;
-        ctx.strokeRect(x, y, cw - 12, ch - 12);
-        ctx.font = "92px Arial";
-        ctx.fillText(grille[i][j], x + (cw - 12) / 2, y + 118);
-      }
-    }
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "26px Arial";
+    ctx.fillText("MACHINE À SOUS", 500, 165);
 
-    // Ligne gagnante
-    if (gagne) {
-      ctx.strokeStyle = "#FFD700"; ctx.lineWidth = 9; ctx.shadowColor = "#FFD700"; ctx.shadowBlur = 20;
-      ctx.beginPath(); ctx.moveTo(gx, gy + ch + 82); ctx.lineTo(gx + 3 * cw, gy + ch + 82); ctx.stroke();
-      ctx.shadowBlur = 0;
-    }
+    const machine = ctx.createLinearGradient(0, 195, 0, 480);
+    machine.addColorStop(0, "#ffd166");
+    machine.addColorStop(0.5, "#9d4edd");
+    machine.addColorStop(1, "#3c096c");
 
-    // Bandeau GAGNÉ / PERDU
-    ctx.fillStyle = gagne ? "#FFD700" : "#2A2A2A";
-    ctx.fillRect(125, 830, 650, 68);
-    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1; ctx.strokeRect(125, 830, 650, 68);
-    ctx.fillStyle = gagne ? "#000" : "#fff";
-    ctx.font = "bold 38px Arial";
-    ctx.fillText(gagne ? `GAGNÉ !   +${gain}$` : `PERDU   ${gain}$`, W / 2, 875);
+    ctx.fillStyle = machine;
+    ctx.beginPath();
+    ctx.roundRect(115, 195, 770, 285, 35);
+    ctx.fill();
 
-    // Bas MISE / GAIN / SOLDE
-    ctx.fillStyle = "#0A0A0A"; ctx.fillRect(105, 918, 690, 78);
-    ctx.textAlign = "left"; ctx.fillStyle = "#AAAAAA"; ctx.font = "20px Arial";
-    ctx.fillText("MISE", 130, 945); ctx.fillText("GAIN", 360, 945); ctx.fillText("SOLDE", 590, 945);
-    ctx.font = "bold 28px Arial";
-    ctx.fillStyle = "#FFFFFF"; ctx.fillText(`${mise}$`, 130, 978);
-    ctx.fillStyle = gain >= 0 ? "#00E676" : "#FF5252"; ctx.fillText(`${gain}$`, 360, 978);
-    ctx.fillStyle = "#FFD700"; ctx.fillText(`${money}$`, 590, 978);
+    ctx.fillStyle = "#17002e";
+    ctx.beginPath();
+    ctx.roundRect(155, 230, 690, 210, 25);
+    ctx.fill();
 
-    ctx.textAlign = "center"; ctx.fillStyle = "#FFD700"; ctx.font = "18px Arial";
-    ctx.fillText("Maître : Karli Kitoko", W / 2, 1025);
+    const centers = [270, 500, 730];
 
-    const imgPath = path.join(__dirname, "slot_pro.png");
-    fs.writeFileSync(imgPath, await canvas.encode("png"));
-    return api.sendMessage({ body: "", attachment: fs.createReadStream(imgPath) },
-      event.threadID, () => fs.unlinkSync(imgPath), event.messageID);
+    reels.forEach((symbol, index) => {
+      const x = centers[index];
+
+      ctx.fillStyle = "#fff1c1";
+      ctx.beginPath();
+      ctx.roundRect(x - 95, 250, 190, 170, 22);
+      ctx.fill();
+
+      ctx.strokeStyle = "#ffbe0b";
+      ctx.lineWidth = 7;
+      ctx.stroke();
+
+      ctx.font = "100px Arial";
+      ctx.fillStyle = "#24113a";
+      ctx.fillText(symbol.icon, x, 365);
+    });
+
+    ctx.fillStyle = "#fff1a8";
+    ctx.font = "bold 30px Arial";
+    ctx.fillText(message, 500, 535);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "25px Arial";
+    ctx.fillText(`MISE : ${bet}  •  GAIN : ${gain}`, 500, 575);
+
+    const cacheDir = path.join(__dirname, "cache");
+    await fs.ensureDir(cacheDir);
+
+    const imagePath = path.join(
+      cacheDir,
+      `slot_${senderID}_${Date.now()}.png`
+    );
+
+    await fs.writeFile(imagePath, canvas.toBuffer("image/png"));
+
+    return api.sendMessage({
+      body:
+        `🎰 PHÉNIX SLOT 🐦‍🔥\n\n` +
+        `${reels.map(s => s.icon).join(" | ")}\n` +
+        `${message}\n\n` +
+        `💰 Mise : ${bet}\n` +
+        `🎁 Gain : ${gain}\n` +
+        `🪙 Nouveau solde : ${newBalance}`,
+      attachment: fs.createReadStream(imagePath)
+    }, threadID, () => {
+      fs.unlink(imagePath).catch(() => {});
+    });
   }
 };
