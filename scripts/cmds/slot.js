@@ -1,237 +1,223 @@
-const { createCanvas } = require("canvas");
+x apix        x    ctx.font = "bold 29px Ariconst { createCanvas, loadImage } = require("canvas");
 const fs = require("fs-extra");
 const path = require("path");
+
+const SYMBOLES = [
+  { id: "7", label: "7", poids: 8, couleur: "#e51c23", gain: 20 },
+  { id: "couronne", label: "👑", poids: 12, couleur: "#d99a00", gain: 12 },
+  { id: "cloche", label: "🔔", poids: 18, couleur: "#c98200", gain: 8 },
+  { id: "cerise", label: "🍒", poids: 22, couleur: "#d51c4b", gain: 6 },
+  { id: "pasteque", label: "🍉", poids: 20, couleur: "#159b49", gain: 5 },
+  { id: "raisin", label: "🍇", poids: 20, couleur: "#7434c7", gain: 4 }
+];
 
 module.exports = {
   config: {
     name: "slot",
-    version: "2.0.0",
-    author: "TERRE PROMISE",
+    version: "3.0.0",
+    author: "TERRE PROMISE 🐦‍🔥",
     countDown: 5,
     role: 0,
-    shortDescription: "Machine à sous PHÉNIX",
+    shortDescription: "Machine à sous PHÉNIX avec image",
     category: "jeux",
     guide: "{pn} [mise] — Exemple : {pn} 1000"
   },
 
   onStart: async function ({ api, event, args, usersData }) {
-    const senderID = event.senderID;
+    const id = event.senderID;
     const threadID = event.threadID;
-
     const mise = Math.floor(Number(args[0]) || 1000);
 
     if (!Number.isFinite(mise) || mise < 100 || mise > 1000000) {
       return api.sendMessage(
-        "❌ Mise invalide. Choisis une mise entre 100 et 1 000 000 pièces.\nExemple : !slot 1000",
-        threadID,
-        event.messageID
+        "❌ Mise invalide ! Choisis entre 100 et 1 000 000 pièces.\nExemple : !slot 1000",
+        threadID, event.messageID
       );
     }
 
     let user;
     try {
-      user = await usersData.get(senderID);
-    } catch (e) {
-      return api.sendMessage("❌ Impossible de lire ton solde pour le moment.", threadID, event.messageID);
+      user = await usersData.get(id);
+    } catch (err) {
+      return api.sendMessage("❌ Je n'arrive pas à lire ton solde.", threadID, event.messageID);
     }
 
     const solde = Number(user.money || 0);
     if (solde < mise) {
       return api.sendMessage(
-        `❌ Solde insuffisant !\n💰 Ton solde : ${solde.toLocaleString("fr-FR")} pièces\n🎰 Mise demandée : ${mise.toLocaleString("fr-FR")} pièces`,
-        threadID,
-        event.messageID
+        `❌ Pas assez de pièces !\n💰 Ton solde : ${solde.toLocaleString("fr-FR")}\n🎰 Mise demandée : ${mise.toLocaleString("fr-FR")}`,
+        threadID, event.messageID
       );
     }
 
-    const symboles = [
-      { nom: "7️⃣", valeur: "7", poids: 8 },
-      { nom: "👑", valeur: "COURONNE", poids: 12 },
-      { nom: "🔔", valeur: "CLOCHE", poids: 18 },
-      { nom: "🍒", valeur: "CERISE", poids: 22 },
-      { nom: "🍉", valeur: "PASTEQUE", poids: 20 },
-      { nom: "🍇", valeur: "RAISIN", poids: 20 }
-    ];
-
-    function tirerSymbole() {
-      const total = symboles.reduce((s, x) => s + x.poids, 0);
+    const tirer = () => {
+      const total = SYMBOLES.reduce((n, s) => n + s.poids, 0);
       let n = Math.random() * total;
-      for (const s of symboles) {
+      for (const s of SYMBOLES) {
         n -= s.poids;
         if (n <= 0) return s;
       }
-      return symboles[symboles.length - 1];
-    }
+      return SYMBOLES[0];
+    };
 
-    const rouleaux = [tirerSymbole(), tirerSymbole(), tirerSymbole()];
+    const rouleaux = [tirer(), tirer(), tirer()];
     let multiplicateur = 0;
-    let messageGain = "Pas de combinaison gagnante. Retente ta chance !";
+    let annonce = "Pas de combinaison gagnante ! Retente ta chance.";
 
-    if (rouleaux[0].valeur === rouleaux[1].valeur && rouleaux[1].valeur === rouleaux[2].valeur) {
-      const gains = {
-        "7": 20,
-        "COURONNE": 12,
-        "CLOCHE": 8,
-        "CERISE": 6,
-        "PASTEQUE": 5,
-        "RAISIN": 4
-      };
-      multiplicateur = gains[rouleaux[0].valeur] || 4;
-      messageGain = `JACKPOT ! Trois ${rouleaux[0].nom} identiques !`;
+    if (rouleaux[0].id === rouleaux[1].id && rouleaux[1].id === rouleaux[2].id) {
+      multiplicateur = rouleaux[0].gain;
+      annonce = multiplicateur >= 12
+        ? "🔥 JACKPOT PHÉNIX ! Trois symboles identiques !"
+        : "🎉 TRIPLE ! Trois symboles identiques !";
     } else if (
-      rouleaux[0].valeur === rouleaux[1].valeur ||
-      rouleaux[1].valeur === rouleaux[2].valeur ||
-      rouleaux[0].valeur === rouleaux[2].valeur
+      rouleaux[0].id === rouleaux[1].id ||
+      rouleaux[1].id === rouleaux[2].id ||
+      rouleaux[0].id === rouleaux[2].id
     ) {
       multiplicateur = 2;
-      messageGain = "Belle paire ! Tu remportes un petit gain.";
+      annonce = "✨ BELLE PAIRE ! Tu remportes un petit gain.";
     }
 
-    const gainBrut = mise * multiplicateur;
-    const nouveauSolde = solde - mise + gainBrut;
+    const gain = mise * multiplicateur;
+    const nouveauSolde = solde - mise + gain;
 
     try {
-      await usersData.set(senderID, {
+      await usersData.set(id, {
         ...user,
         money: nouveauSolde,
         data: user.data || {}
       });
-    } catch (e) {
-      return api.sendMessage("❌ Le solde n'a pas pu être mis à jour. Réessaie.", threadID, event.messageID);
+    } catch (err) {
+      return api.sendMessage("❌ Impossible d'enregistrer ton nouveau solde.", threadID, event.messageID);
     }
 
-    const canvas = createCanvas(1200, 900);
-    const ctx = canvas.getContext("2d");
+    try {
+      const templatePath = path.join(__dirname, "slot-template.png");
+      const template = await loadImage(templatePath);
+      const canvas = createCanvas(1536, 1536);
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(template, 0, 0, 1536, 1536);
 
-    const bg = ctx.createLinearGradient(0, 0, 1200, 900);
-    bg.addColorStop(0, "#080020");
-    bg.addColorStop(0.55, "#21004b");
-    bg.addColorStop(1, "#05001a");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 1200, 900);
-
-    for (let i = 0; i < 95; i++) {
-      ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.7 + 0.15})`;
-      ctx.beginPath();
-      ctx.arc(Math.random() * 1200, Math.random() * 900, Math.random() * 2.5 + 0.5, 0, Math.PI * 2);
+      ctx.save();
+      ctx.fillStyle = "#10001f";
+      roundRect(ctx, 119, 111, 202, 91, 18);
       ctx.fill();
-    }
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 25px Arial";
+      ctx.fillText(couper(user.name || "Joueur", 17), 132, 148);
+      ctx.fillStyle = "#ffe34a";
+      ctx.font = "bold 24px Arial";
+      ctx.fillText(`Solde : ${nouveauSolde.toLocaleString("fr-FR")}`, 132, 184);
+      ctx.restore();
 
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = "#ffbf24";
-    ctx.shadowColor = "#ff7b00";
-    ctx.shadowBlur = 24;
-    ctx.strokeRect(28, 28, 1144, 844);
-    ctx.shadowBlur = 0;
+      const fenetres = [
+        { x: 228, y: 425, w: 250, h: 380 },
+        { x: 510, y: 425, w: 250, h: 380 },
+        { x: 792, y: 425, w: 250, h: 380 }
+      ];
 
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#ffcf3d";
-    ctx.font = "bold 76px Arial";
-    ctx.shadowColor = "#ff5b00";
-    ctx.shadowBlur = 18;
-    ctx.fillText("🐦‍🔥 PHÉNIX SLOT", 600, 125);
-    ctx.shadowBlur = 0;
+      fenetres.forEach((f, i) => {
+        const g = ctx.createLinearGradient(f.x, f.y, f.x, f.y + f.h);
+        g.addColorStop(0, "#ffffff");
+        g.addColorStop(1, "#d9d9ed");
+        ctx.fillStyle = g;
+        ctx.strokeStyle = "#ffc52e";
+        ctx.lineWidth = 9;
+        roundRect(ctx, f.x, f.y, f.w, f.h, 24);
+        ctx.fill();
+        ctx.stroke();
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 28px Arial";
-    ctx.fillText("TERRE PROMISE • TOURNE LES ROULEAUX ET TENTE TA CHANCE", 600, 175);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = "#777";
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = rouleaux[i].couleur;
+        ctx.font = rouleaux[i].id === "7" ? "bold 150px Georgia" : "bold 112px Arial";
+        ctx.fillText(rouleaux[i].label, f.x + f.w / 2, f.y + f.h / 2);
+        ctx.shadowBlur = 0;
 
-    ctx.fillStyle = "#17052e";
-    ctx.strokeStyle = "#d84dff";
-    ctx.lineWidth = 4;
-    roundRect(ctx, 70, 210, 1060, 90, 22);
-    ctx.fill();
-    ctx.stroke();
+        ctx.fillStyle = "#292039";
+        ctx.font = "bold 22px Arial";
+        ctx.fillText(rouleaux[i].id.toUpperCase(), f.x + f.w / 2, f.y + f.h - 36);
+      });
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 30px Arial";
-    ctx.textAlign = "left";
-    ctx.fillText("MEMBRE : " + (user.name || "Joueur"), 105, 265);
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#ffe34d";
-    ctx.fillText("SOLDE : " + nouveauSolde.toLocaleString("fr-FR") + " pièces", 1090, 265);
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#090015";
+      roundRect(ctx, 145, 884, 225, 58, 12);
+      ctx.fill();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffe23c";
+      ctx.font = "bold 37px Arial";
+      ctx.fillText(mise.toLocaleString("fr-FR"), 258, 925);
 
-    const machineGrad = ctx.createLinearGradient(0, 330, 0, 710);
-    machineGrad.addColorStop(0, "#ffcf35");
-    machineGrad.addColorStop(0.18, "#a638ff");
-    machineGrad.addColorStop(0.5, "#26004f");
-    machineGrad.addColorStop(1, "#ff8c00");
-    ctx.fillStyle = machineGrad;
-    ctx.strokeStyle = "#ffe66d";
-    ctx.lineWidth = 8;
-    roundRect(ctx, 95, 330, 1010, 380, 35);
-    ctx.fill();
-    ctx.stroke();
-
-    const xPositions = [155, 435, 715];
-    for (let i = 0; i < 3; i++) {
-      const g = ctx.createLinearGradient(0, 390, 0, 650);
-      g.addColorStop(0, "#ffffff");
-      g.addColorStop(1, "#c9c9e8");
-      ctx.fillStyle = g;
-      ctx.strokeStyle = "#ffcf35";
-      ctx.lineWidth = 7;
-      roundRect(ctx, xPositions[i], 390, 260, 250, 18);
+      ctx.fillStyle = "#08000e";
+      ctx.strokeStyle = multiplicateur > 0 ? "#69ff35" : "#d62cff";
+      ctx.lineWidth = 8;
+      roundRect(ctx, 350, 1010, 650, 175, 32);
       ctx.fill();
       ctx.stroke();
 
       ctx.textAlign = "center";
-      ctx.font = "bold 112px Arial";
-      ctx.fillStyle = "#17102b";
-      ctx.fillText(rouleaux[i].nom, xPositions[i] + 130, 550);
+      ctx.fillStyle = multiplicateur > 0 ? "#7dff35" : "#ffffff";
+      ctx.font = "bold 42px Arial";
+      ctx.fillText(couper(annonce, 30), 675, 1080);
+      ctx.fillStyle = "#ffe23c";
+      ctx.font = "bold 35px Arial";
+      ctx.fillText(
+        multiplicateur > 0
+          ? `Mise : ${mise.toLocaleString("fr-FR")} • Gain : ${gain.toLocaleString("fr-FR")} • x${multiplicateur}`
+          : `Mise : ${mise.toLocaleString("fr-FR")} • Gain : 0`,
+        675, 1140
+      );
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 24px Arial";
+      ctx.fillText(`Nouveau solde : ${nouveauSolde.toLocaleString("fr-FR")} pièces`, 675, 1172);
+
+      const cacheDir = path.join(__dirname, "cache");
+      await fs.ensureDir(cacheDir);
+      const imagePath = path.join(cacheDir, `slot_${id}_${Date.now()}.png`);
+      await fs.writeFile(imagePath, canvas.toBuffer("image/png"));
+
+      const message = multiplicateur > 0
+        ? `🎉 ${annonce}\n💰 Tu reçois ${gain.toLocaleString("fr-FR")} pièces au total.\n🏦 Nouveau solde : ${nouveauSolde.toLocaleString("fr-FR")} pièces.`
+        : `😅 ${annonce}\n💰 Nouveau solde : ${nouveauSolde.toLocaleString("fr-FR")} pièces.`;
+
+      return api.sendMessage(
+        {
+          body: `🐦‍🔥 PHÉNIX SLOT — TERRE PROMISE\n${message}\n\n🎰 Pour rejouer : !slot 1000`,
+          attachment: fs.createReadStream(imagePath)
+        },
+        threadID,
+        () => fs.remove(imagePath),
+        event.messageID
+      );
+    } catch (err) {
+      console.error("PHENIX SLOT ERROR:", err);
+      return api.sendMessage(
+        "❌ Image du SLOT introuvable ou Canvas non installé.\nVérifie que slot-template.png est placé dans scripts/cmds, à côté de slot.js, et que le module canvas est installé.",
+        threadID, event.messageID
+      );
     }
-
-    ctx.fillStyle = "#090014";
-    ctx.strokeStyle = multiplicateur > 0 ? "#58ff45" : "#d84dff";
-    ctx.lineWidth = 5;
-    roundRect(ctx, 90, 745, 1020, 95, 22);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.textAlign = "center";
-    ctx.fillStyle = multiplicateur > 0 ? "#8dff39" : "#ffffff";
-    ctx.font = "bold 36px Arial";
-    ctx.fillText(messageGain, 600, 785);
-    ctx.fillStyle = "#ffe34d";
-    ctx.font = "bold 29px Arial";
-
-    const resultat = multiplicateur > 0
-      ? `Mise : ${mise.toLocaleString("fr-FR")}  •  Gain : ${gainBrut.toLocaleString("fr-FR")} pièces  •  x${multiplicateur}`
-      : `Mise : ${mise.toLocaleString("fr-FR")}  •  Gain : 0 pièce`;
-
-    ctx.fillText(resultat, 600, 822);
-
-    const imageDir = path.join(__dirname, "cache");
-    await fs.ensureDir(imageDir);
-    const imagePath = path.join(imageDir, `slot_${senderID}_${Date.now()}.png`);
-    await fs.writeFile(imagePath, canvas.toBuffer("image/png"));
-
-    const texte = multiplicateur > 0
-      ? `🎉 Bravo ! Tu gagnes ${gainBrut.toLocaleString("fr-FR")} pièces.\n💰 Nouveau solde : ${nouveauSolde.toLocaleString("fr-FR")} pièces.`
-      : `😅 Pas de gain cette fois.\n💰 Nouveau solde : ${nouveauSolde.toLocaleString("fr-FR")} pièces.`;
-
-    return api.sendMessage(
-      {
-        body: `🎰 PHÉNIX SLOT — TERRE PROMISE\n${texte}\n\n➡️ Rejoue avec : !slot 1000`,
-        attachment: fs.createReadStream(imagePath)
-      },
-      threadID,
-      () => fs.remove(imagePath),
-      event.messageID
-    );
   }
 };
 
-function roundRect(ctx, x, y, width, height, radius) {
+function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + width - radius, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
-  ctx.lineTo(x + width, y + height - radius);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-  ctx.lineTo(x + radius, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
-  ctx.lineTo(x, y + radius);
-  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
   ctx.closePath();
 }
+
+function couper(texte, max) {
+  texte = String(texte);
+  return texte.length > max ? texte.slice(0, max - 1) + "…" : texte;
+        }
