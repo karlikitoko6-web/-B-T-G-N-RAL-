@@ -5,165 +5,156 @@ const path = require("path");
 module.exports = {
   config: {
     name: "roulette",
-    version: "1.0",
-    author: "Karli Kitoko",
+    version: "1.0.0",
+    author: "TERRE PROMISE",
+    countDown: 5,
     role: 0,
-    shortDescription: "Roulette PHÉNIX",
-    category: "game",
-    guide: "{pn} rouge/noir/pair/impair/numéro mise"
+    shortDescription: "Joue à la roulette PHÉNIX",
+    category: "jeux",
+    guide: "{pn} rouge 1000 | noir 1000 | pair 1000 | impair 1000 | 17 1000"
   },
 
   onStart: async function ({ api, event, args, usersData }) {
-    const { threadID, senderID } = event;
-    const choix = (args[0] || "").toLowerCase();
-    const mise = parseInt(args[1]);
+    const threadID = event.threadID;
+    const senderID = event.senderID;
 
-    const choixValides = ["rouge", "noir", "pair", "impair"];
+    const choix = String(args[0] || "").toLowerCase();
+    const mise = Math.floor(Number(args[1]) || 1000);
 
-    if (!mise || mise < 10 || (!choixValides.includes(choix) && (isNaN(Number(choix)) || Number(choix) < 0 || Number(choix) > 36))) {
+    const choixValides = ["rouge", "noir", "zero", "zéro", "pair", "impair", "1-18", "19-36"];
+    const numeroChoisi = /^\d+$/.test(choix) ? Number(choix) : null;
+
+    if ((!choixValides.includes(choix) && numeroChoisi === null) ||
+        (numeroChoisi !== null && (numeroChoisi < 0 || numeroChoisi > 36))) {
       return api.sendMessage(
-        "🎡 𝗥𝗢𝗨𝗟𝗘𝗧𝗧𝗘 𝗣𝗛É𝗡𝗜𝗫 🐦‍🔥\n\nChoisis : rouge, noir, pair, impair ou un numéro de 0 à 36.\n\nExemple : !roulette rouge 100",
-        threadID
+        "🎡 PHÉNIX ROULETTE — TERRE PROMISE\n\n" +
+        "Choisis ton pari :\n" +
+        "🔴 !roulette rouge 1000\n" +
+        "⚫ !roulette noir 1000\n" +
+        "🟢 !roulette zero 1000\n" +
+        "🔢 !roulette 17 1000\n" +
+        "⚖️ !roulette pair 1000 ou impair 1000\n" +
+        "⬇️ !roulette 1-18 1000 ou 19-36 1000\n\n" +
+        "Mise minimale : 100 pièces.",
+        threadID,
+        event.messageID
       );
     }
 
-    const user = await usersData.get(senderID);
-    const argent = Number(user.money || 0);
-
-    if (argent < mise) {
-      return api.sendMessage(`❌ Solde insuffisant ! Tu as ${argent} pièces.`, threadID);
+    if (!Number.isFinite(mise) || mise < 100 || mise > 1000000) {
+      return api.sendMessage("❌ La mise doit être comprise entre 100 et 1 000 000 pièces.", threadID, event.messageID);
     }
 
+    let user;
+    try {
+      user = await usersData.get(senderID);
+    } catch (e) {
+      return api.sendMessage("❌ Impossible de lire ton solde pour le moment.", threadID, event.messageID);
+    }
+
+    const solde = Number(user.money || 0);
+    if (solde < mise) {
+      return api.sendMessage(
+        `❌ Solde insuffisant !\n💰 Ton solde : ${solde.toLocaleString("fr-FR")} pièces\n🎯 Ta mise : ${mise.toLocaleString("fr-FR")} pièces`,
+        threadID,
+        event.messageID
+      );
+    }
+
+    const rouges = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
     const numero = Math.floor(Math.random() * 37);
-    const rouges = [1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36];
-    const couleur = numero === 0 ? "vert" : rouges.includes(numero) ? "rouge" : "noir";
+    const couleur = numero === 0 ? "zero" : rouges.has(numero) ? "rouge" : "noir";
 
     let gagne = false;
     let multiplicateur = 0;
+    const pari = choix === "zéro" ? "zero" : choix;
 
-    if (choix === couleur) {
-      gagne = true;
-      multiplicateur = 2;
-    } else if (choix === "pair" && numero !== 0 && numero % 2 === 0) {
-      gagne = true;
-      multiplicateur = 2;
-    } else if (choix === "impair" && numero % 2 === 1) {
-      gagne = true;
-      multiplicateur = 2;
-    } else if (!isNaN(Number(choix)) && Number(choix) === numero) {
-      gagne = true;
-      multiplicateur = 36;
+    if (numeroChoisi !== null) {
+      gagne = numero === numeroChoisi;
+      multiplicateur = 35;
+    } else if (pari === "rouge" || pari === "noir" || pari === "zero") {
+      gagne = couleur === pari;
+      multiplicateur = 35;
+    } else if (pari === "pair") {
+      gagne = numero !== 0 && numero % 2 === 0;
+      multiplicateur = 1;
+    } else if (pari === "impair") {
+      gagne = numero % 2 === 1;
+      multiplicateur = 1;
+    } else if (pari === "1-18") {
+      gagne = numero >= 1 && numero <= 18;
+      multiplicateur = 1;
+    } else if (pari === "19-36") {
+      gagne = numero >= 19 && numero <= 36;
+      multiplicateur = 1;
     }
 
-    const gain = gagne ? mise * multiplicateur : 0;
-    const solde = argent - mise + gain;
+    const gainBrut = gagne ? mise * (multiplicateur + 1) : 0;
+    const nouveauSolde = solde - mise + gainBrut;
 
-    await usersData.set(senderID, { money: solde });
+    try {
+      await usersData.set(senderID, {
+        ...user,
+        money: nouveauSolde,
+        data: user.data || {}
+      });
+    } catch (e) {
+      return api.sendMessage("❌ Impossible d'enregistrer le résultat dans ton solde.", threadID, event.messageID);
+    }
 
-    const canvas = createCanvas(900, 700);
+    const couleurTexte = couleur === "rouge" ? "ROUGE 🔴" : couleur === "noir" ? "NOIR ⚫" : "ZÉRO 🟢";
+    const pariTexte = numeroChoisi !== null ? `numéro ${numeroChoisi}` : pari.toUpperCase();
+    const messageResultat = gagne
+      ? `🎉 BRAVO ! Ton pari ${pariTexte} est gagnant !`
+      : `😅 Perdu ! Ton pari était ${pariTexte}.`;
+
+    const canvas = createCanvas(1200, 900);
     const ctx = canvas.getContext("2d");
 
-    const fond = ctx.createLinearGradient(0, 0, 900, 700);
-    fond.addColorStop(0, "#080d19");
-    fond.addColorStop(1, "#301047");
+    const fond = ctx.createLinearGradient(0, 0, 1200, 900);
+    fond.addColorStop(0, "#08001c");
+    fond.addColorStop(0.5, "#250044");
+    fond.addColorStop(1, "#050018");
     ctx.fillStyle = fond;
-    ctx.fillRect(0, 0, 900, 700);
+    ctx.fillRect(0, 0, 1200, 900);
 
-    // Décoration
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#ffd66b";
-    ctx.font = "bold 55px Arial";
-    ctx.fillText("PHÉNIX ROULETTE", 450, 75);
-
-    ctx.fillStyle = "#fff";
-    ctx.font = "22px Arial";
-    ctx.fillText("LA GRANDE ROUE DE LA FORTUNE", 450, 115);
-
-    // Roue
-    const cx = 450;
-    const cy = 340;
-    const rayon = 205;
-    const couleurs = [
-      "#16834b", "#c52836", "#202633", "#c52836", "#202633",
-      "#c52836", "#202633", "#c52836", "#202633", "#c52836",
-      "#202633", "#c52836", "#202633", "#c52836", "#202633",
-      "#c52836", "#202633", "#c52836", "#202633", "#c52836",
-      "#202633", "#c52836", "#202633", "#c52836", "#202633",
-      "#c52836", "#202633", "#c52836", "#202633", "#c52836",
-      "#202633", "#c52836", "#202633", "#c52836", "#202633",
-      "#c52836", "#202633"
-    ];
-
-    const angle = (Math.PI * 2) / 37;
-    const rotation = Math.random() * Math.PI * 2;
-
-    for (let i = 0; i < 37; i++) {
-      const debut = rotation + i * angle - Math.PI / 2;
-      const fin = debut + angle;
-
+    for (let i = 0; i < 100; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.6 + 0.15})`;
       ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, rayon, debut, fin);
-      ctx.closePath();
-      ctx.fillStyle = i === 0 ? "#16834b" : (i % 2 === 0 ? "#c52836" : "#202633");
+      ctx.arc(Math.random() * 1200, Math.random() * 900, Math.random() * 2 + 0.5, 0, Math.PI * 2);
       ctx.fill();
-
-      ctx.strokeStyle = "#e8c66b";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(debut + angle / 2);
-      ctx.fillStyle = "#fff";
-      ctx.font = "bold 15px Arial";
-      ctx.fillText(String(i), rayon - 25, 5);
-      ctx.restore();
     }
 
-    // Centre de la roue
-    ctx.beginPath();
-    ctx.arc(cx, cy, 45, 0, Math.PI * 2);
-    ctx.fillStyle = "#e4b84f";
-    ctx.fill();
-    ctx.strokeStyle = "#fff0a0";
-    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#ffc52e";
+    ctx.lineWidth = 9;
+    ctx.shadowColor = "#ff8500";
+    ctx.shadowBlur = 22;
+    roundRect(ctx, 25, 25, 1150, 850, 28);
     ctx.stroke();
+    ctx.shadowBlur = 0;
 
-    ctx.fillStyle = "#29142d";
-    ctx.font = "bold 22px Arial";
-    ctx.fillText("🐦‍🔥", cx, cy + 8);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffd34e";
+    ctx.font = "bold 76px Arial";
+    ctx.fillText("🐦‍🔥 PHÉNIX ROULETTE", 600, 115);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 28px Arial";
+    ctx.fillText("TERRE PROMISE • TENTE TA CHANCE !", 600, 160);
 
-    // Flèche
-    ctx.fillStyle = "#ffe17a";
-    ctx.beginPath();
-    ctx.moveTo(cx, 110);
-    ctx.lineTo(cx - 20, 145);
-    ctx.lineTo(cx + 20, 145);
-    ctx.closePath();
+    ctx.fillStyle = "#150329";
+    ctx.strokeStyle = "#d84dff";
+    ctx.lineWidth = 4;
+    roundRect(ctx, 75, 195, 1050, 82, 20);
     ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 29px Arial";
+    ctx.textAlign = "left";
+    ctx.fillText(`MEMBRE : ${user.name || "Joueur"}`, 105, 247);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#ffe34d";
+    ctx.fillText(`SOLDE : ${nouveauSolde.toLocaleString("fr-FR")} pièces`, 1095, 247);
 
-    // Résultat
-    const couleurTexte = couleur === "rouge" ? "#ff596b" : couleur === "noir" ? "#ddd" : "#42e89a";
-
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 25px Arial";
-    ctx.fillText("NUMÉRO GAGNANT", 450, 595);
-
-    ctx.fillStyle = couleurTexte;
-    ctx.font = "bold 55px Arial";
-    ctx.fillText(`${numero} • ${couleur.toUpperCase()}`, 450, 650);
-
-    const dossier = path.join(__dirname, "cache");
-    await fs.ensureDir(dossier);
-    const fichier = path.join(dossier, `roulette_${senderID}.png`);
-    await fs.writeFile(fichier, canvas.toBuffer("image/png"));
-
-    return api.sendMessage({
-      body: gagne
-        ? `🎉 BRAVO ! Tu as gagné ${gain} pièces !\n💰 Nouveau solde : ${solde}`
-        : `😢 Perdu ! Le numéro gagnant est ${numero}.\n💰 Nouveau solde : ${solde}`,
-      attachment: fs.createReadStream(fichier)
-    }, threadID, () => fs.unlink(fichier).catch(() => {}));
-  }
-};
+    const cx = 600, cy = 455, r = 205;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 18, 0, Math.PI * 
