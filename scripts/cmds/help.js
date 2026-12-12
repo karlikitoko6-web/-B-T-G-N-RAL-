@@ -1,7 +1,7 @@
 module.exports = {
   config: {
     name: "help",
-    version: "3.0",
+    version: "3.1",
     author: "Karli Kitoko 🐦‍🔥",
     role: 0,
     category: "system",
@@ -9,11 +9,11 @@ module.exports = {
     guide: "{pn}"
   },
 
-  onStart: async function ({ api, event }) {
+  onStart: async function ({ message }) {
 
     const menu = `
 ╔════════════════════════════╗
-       🐦‍🔥 𝐏𝐇𝐄́𝐍𝐈𝐗 𝐄𝐌𝐏𝐈𝐑𝐄
+       🐦‍🔥 𝐏𝐇É𝐍𝐈𝐗 𝐄𝐌𝐏𝐈𝐑𝐄
           ⚜️ 𝐇𝐄𝐋𝐏 𝐂𝐎𝐑𝐄
 ╚════════════════════════════╝
 
@@ -27,50 +27,44 @@ acp • adboxonly • adduser
 admin • adminonly • all
 antichangeinfobox • autosetname
 grouptag • ignoreonlyad
-ignoreonlyadbox • join • kick
-leave • pending • rules
-setalias • setavt • setlang
-setleave • setname • setrole
-setwelcome • thread • tid
-warn • ban • filteruser • badwords
+join • kick • leave • pending
+rules • setalias • setavt
+setlang • setleave • setname
+setrole • setwelcome • thread
+tid • warn • ban • filteruser
+badwords • antispam • antilink
 
 ━━━━━━━━━━━━━━━━━━━━
 💎 𝐀𝐑𝐆𝐄𝐍𝐓 & 𝐑𝐀𝐍𝐆
 ━━━━━━━━━━━━━━━━━━━━
-balance • crime • daily
-duel • casino • roue
-customrankcard • rank
-rankup • setrankup
-profile • user • uid • count
+balance • bank • crime • daily
+duel • casino • slot
+customrankcard • rank • profile
+user • uid • count
 
 ━━━━━━━━━━━━━━━━━━━━
-🎮 𝐏𝐇𝐄́𝐍𝐈𝐗 𝐀𝐑𝐄𝐍𝐀
+🎮 𝐏𝐇É𝐍𝐈𝐗 𝐀𝐑𝐄𝐍𝐀
 ━━━━━━━━━━━━━━━━━━━━
 assassin • dhbc • emojimean
 emojimix • gay • guessnumber
-moon • naruto • pokemon
-quizz • hubble
+pokemon • quizz • cupidon
 
 ━━━━━━━━━━━━━━━━━━━━
 🤖 𝐈𝐍𝐓𝐄𝐋𝐋𝐈𝐆𝐄𝐍𝐂𝐄
 ━━━━━━━━━━━━━━━━━━━━
-gpt • appstore • avatar
-event • file • getfbstate
-loadconfig • notification
-paste-c • prefix • refresh
-restart • sendnoti • shell
-eval • translate • unsend
-update • video • weather • ytb
+gpt • phenixchat • appstore
+avatar • event • file
+translate • unsend • update
+video • weather • ytb
 
 ━━━━━━━━━━━━━━━━━━━━
 ⚙️ 𝐓𝐄𝐂𝐇𝐍𝐈𝐐𝐔𝐄
 ━━━━━━━━━━━━━━━━━━━━
 backupdata • busy • callad
-cmd • jsontomongodb
-jsontosqlite • newcommand.eg
+cmd • restart • notification
 
 ━━━━━━━━━━━━━━━━━━━━
-🐦‍🔥 𝐏𝐇𝐄́𝐍𝐈𝐗 𝐈𝐍𝐅𝐎
+🐦‍🔥 𝐏𝐇É𝐍𝐈𝐗 𝐈𝐍𝐅𝐎
 ━━━━━━━━━━━━━━━━━━━━
 👑 OWNER : KARLI KITOKO
 🔥 PREFIX : !
@@ -85,6 +79,6 @@ jsontosqlite • newcommand.eg
        ⚡ POWERED BY PHÉNIX ⚡
 `;
 
-    return api.sendMessage(menu, event.threadID);
+    return message.reply(menu);
   }
 };
