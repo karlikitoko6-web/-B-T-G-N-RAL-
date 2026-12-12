@@ -1,192 +1,273 @@
-const axios = require('axios');
+const axios = require("axios");
 
-// config 
-const apiKey = "";
-const maxTokens = 500;
-const numberGenerateImage = 4;
-const maxStorageMessage = 4;
+// ======================================
+// 🐦‍🔥 PHÉNIX AI SYSTEM
+// ======================================
 
-if (!global.temp.openAIUsing)
-	global.temp.openAIUsing = {};
-if (!global.temp.openAIHistory)
-	global.temp.openAIHistory = {};
+const MODEL = "gpt-6.1-terra";
+const MAX_HISTORY = 12;
+const MAX_TOKENS = 1000;
 
-const { openAIUsing, openAIHistory } = global.temp;
+global.temp ??= {};
+global.temp.openAIUsing ??= {};
+global.temp.openAIHistory ??= {};
+
+const openAIUsing = global.temp.openAIUsing;
+const openAIHistory = global.temp.openAIHistory;
+
+const SYSTEM_PROMPT = `
+Tu es PHÉNIX AI 🐦‍🔥, l'assistant intelligent
+du bot PHÉNIX EMPIRE.
+
+Tes qualités :
+- Tu parles naturellement en français.
+- Tu es intelligent, poli et respectueux.
+- Tu comprends les questions des membres.
+- Tu expliques clairement les sujets compliqués.
+- Tu peux aider à programmer et corriger du code.
+- Tu peux traduire et rédiger des textes.
+- Tu peux discuter de nombreux sujets.
+- Tu ne prétends jamais savoir ce que tu ignores.
+
+Réponds avec précision et sans inutilement
+allonger tes réponses.
+
+Ton identité est PHÉNIX 🐦‍🔥.
+`;
+
+// ======================================
+// 🔥 CONFIGURATION
+// ======================================
 
 module.exports = {
-	config: {
-		name: "gpt",
-		version: "1.4",
-		author: "NTKhang",
-		countDown: 5,
-		role: 0,
-		description: {
-			vi: "GPT chat",
-			en: "GPT chat"
-		},
-		category: "box chat",
-		guide: {
-			vi: "   {pn} <draw> <nội dung> - tạo hình ảnh từ nội dung"
-				+ "\n   {pn} <clear> - xóa lịch sử chat với gpt"
-				+ "\n   {pn} <nội dung> - chat với gpt",
-			en: "   {pn} <draw> <content> - create image from content"
-				+ "\n   {pn} <clear> - clear chat history with gpt"
-				+ "\n   {pn} <content> - chat with gpt"
-		}
-	},
 
-	langs: {
-		vi: {
-			apiKeyEmpty: "Vui lòng cung cấp api key cho openai tại file scripts/cmds/gpt.js",
-			invalidContentDraw: "Vui lòng nhập nội dung bạn muốn vẽ",
-			yourAreUsing: "Bạn đang sử dụng gpt chat, vui lòng chờ quay lại sau khi yêu cầu trước kết thúc",
-			processingRequest: "Đang xử lý yêu cầu của bạn, quá trình này có thể mất vài phút, vui lòng chờ",
-			invalidContent: "Vui lòng nhập nội dung bạn muốn chat",
-			error: "Đã có lỗi xảy ra\n%1",
-			clearHistory: "Đã xóa lịch sử chat của bạn với gpt"
-		},
-		en: {
-			apiKeyEmpty: "Please provide api key for openai at file scripts/cmds/gpt.js",
-			invalidContentDraw: "Please enter the content you want to draw",
-			yourAreUsing: "You are using gpt chat, please wait until the previous request ends",
-			processingRequest: "Processing your request, this process may take a few minutes, please wait",
-			invalidContent: "Please enter the content you want to chat",
-			error: "An error has occurred\n%1",
-			clearHistory: "Your chat history with gpt has been deleted"
-		}
-	},
+ config: {
+  name: "gpt",
+  version: "2.0.0",
+  author: "PHÉNIX 🐦‍🔥",
+  countDown: 5,
+  role: 0,
 
-	onStart: async function ({ message, event, args, getLang, prefix, commandName }) {
-		if (!apiKey)
-			return message.reply(getLang('apiKeyEmpty', prefix));
+  description: {
+   fr: "Intelligence artificielle PHÉNIX",
+   en: "PHÉNIX Artificial Intelligence"
+  },
 
-		switch (args[0]) {
-			case 'img':
-			case 'image':
-			case 'draw': {
-				if (!args[1])
-					return message.reply(getLang('invalidContentDraw'));
-				if (openAIUsing[event.senderID])
-					return message.reply(getLang("yourAreUsing"));
+  category: "AI",
 
-				openAIUsing[event.senderID] = true;
+  guide: {
+   fr: "{pn} <message>\n{pn} clear",
+   en: "{pn} <message>\n{pn} clear"
+  }
+ },
 
-				let sending;
-				try {
-					sending = message.reply(getLang('processingRequest'));
-					const responseImage = await axios({
-						url: "https://api.openai.com/v1/images/generations",
-						method: "POST",
-						headers: {
-							"Authorization": `Bearer ${apiKey}`,
-							"Content-Type": "application/json"
-						},
-						data: {
-							prompt: args.slice(1).join(' '),
-							n: numberGenerateImage,
-							size: '1024x1024'
-						}
-					});
-					const imageUrls = responseImage.data.data;
-					const images = await Promise.all(imageUrls.map(async (item) => {
-						const image = await axios.get(item.url, {
-							responseType: 'stream'
-						});
-						image.data.path = `${Date.now()}.png`;
-						return image.data;
-					}));
-					return message.reply({
-						attachment: images
-					});
-				}
-				catch (err) {
-					const errorMessage = err.response?.data.error.message || err.message;
-					return message.reply(getLang('error', errorMessage || ''));
-				}
-				finally {
-					delete openAIUsing[event.senderID];
-					message.unsend((await sending).messageID);
-				}
-			}
-			case 'clear': {
-				openAIHistory[event.senderID] = [];
-				return message.reply(getLang('clearHistory'));
-			}
-			default: {
-				if (!args[0])
-					return message.reply(getLang('invalidContent'));
+ langs: {
+  fr: {
+   apiKeyEmpty: "⚠️ Clé API OpenAI non configurée.",
+   invalidContent: "Écris une question pour PHÉNIX.",
+   busy: "⏳ PHÉNIX réfléchit déjà à ta demande.",
+   clearHistory: "🗑️ Ton historique a été effacé.",
+   error: "❌ PHÉNIX rencontre un problème :\n%1"
+  },
 
-				handleGpt(event, message, args, getLang, commandName);
-			}
-		}
-	},
+  en: {
+   apiKeyEmpty: "OpenAI API key is not configured.",
+   invalidContent: "Please enter a message.",
+   busy: "PHÉNIX is already processing your request.",
+   clearHistory: "Your conversation history was cleared.",
+   error: "An error occurred:\n%1"
+  }
+ },
 
-	onReply: async function ({ Reply, message, event, args, getLang, commandName }) {
-		const { author } = Reply;
-		if (author != event.senderID)
-			return;
+ // ======================================
+ // 🚀 COMMAND START
+ // ======================================
 
-		handleGpt(event, message, args, getLang, commandName);
-	}
+ onStart: async function ({
+  message,
+  event,
+  args,
+  getLang,
+  commandName
+ }) {
+
+  const apiKey = process.env.OPENAI_API_KEY;
+
+  if (!apiKey)
+   return message.reply(getLang("apiKeyEmpty"));
+
+  if (args[0]?.toLowerCase() === "clear") {
+   openAIHistory[event.senderID] = [];
+   return message.reply(getLang("clearHistory"));
+  }
+
+  if (!args.length)
+   return message.reply(getLang("invalidContent"));
+
+  return handleGpt(
+   event,
+   message,
+   args,
+   getLang,
+   commandName,
+   apiKey
+  );
+ },
+
+ // ======================================
+ // 💬 CONTINUED CONVERSATION
+ // ======================================
+
+ onReply: async function ({
+  Reply,
+  message,
+  event,
+  args,
+  getLang,
+  commandName
+ }) {
+
+  if (Reply.author !== event.senderID)
+   return;
+
+  const apiKey = process.env.OPENAI_API_KEY;
+
+  if (!apiKey)
+   return message.reply(getLang("apiKeyEmpty"));
+
+  if (!args.length)
+   return;
+
+  return handleGpt(
+   event,
+   message,
+   args,
+   getLang,
+   commandName,
+   apiKey
+  );
+ }
 };
 
-async function askGpt(event) {
-	const response = await axios({
-		url: "https://api.openai.com/v1/chat/completions",
-		method: "POST",
-		headers: {
-			"Authorization": `Bearer ${apiKey}`,
-			"Content-Type": "application/json"
-		},
-		data: {
-			model: "gpt-3.5-turbo",
-			messages: openAIHistory[event.senderID],
-			max_tokens: maxTokens,
-			temperature: 0.7
-		}
-	});
-	return response;
-}
+// ======================================
+// 🧠 AI ENGINE
+// ======================================
 
-async function handleGpt(event, message, args, getLang, commandName) {
-	try {
-		openAIUsing[event.senderID] = true;
+async function handleGpt(
+ event,
+ message,
+ args,
+ getLang,
+ commandName,
+ apiKey
+) {
 
-		if (
-			!openAIHistory[event.senderID] ||
-			!Array.isArray(openAIHistory[event.senderID])
-		)
-			openAIHistory[event.senderID] = [];
+ const userID = event.senderID;
 
-		if (openAIHistory[event.senderID].length >= maxStorageMessage)
-			openAIHistory[event.senderID].shift();
+ if (openAIUsing[userID])
+  return message.reply(getLang("busy"));
 
-		openAIHistory[event.senderID].push({
-			role: 'user',
-			content: args.join(' ')
-		});
+ const prompt = args.join(" ").trim();
 
-		const response = await askGpt(event);
-		const text = response.data.choices[0].message.content;
+ if (!prompt)
+  return message.reply(getLang("invalidContent"));
 
-		openAIHistory[event.senderID].push({
-			role: 'assistant',
-			content: text
-		});
+ if (prompt.length > 5000)
+  return message.reply("⚠️ Ton message est trop long.");
 
-		return message.reply(text, (err, info) => {
-			global.GoatBot.onReply.set(info.messageID, {
-				commandName,
-				author: event.senderID,
-				messageID: info.messageID
-			});
-		});
-	}
-	catch (err) {
-		const errorMessage = err.response?.data.error.message || err.message || "";
-		return message.reply(getLang('error', errorMessage));
-	}
-	finally {
-		delete openAIUsing[event.senderID];
-	}
+ openAIUsing[userID] = true;
+
+ const history = openAIHistory[userID] || [];
+
+ const userMessage = {
+  role: "user",
+  content: prompt
+ };
+
+ history.push(userMessage);
+
+ try {
+
+  const response = await axios.post(
+   "https://api.openai.com/v1/chat/completions",
+
+   {
+    model: MODEL,
+
+    messages: [
+     {
+      role: "system",
+      content: SYSTEM_PROMPT
+     },
+     ...history
+    ],
+
+    max_completion_tokens: MAX_TOKENS
+   },
+
+   {
+    headers: {
+     Authorization: `Bearer ${apiKey}`,
+     "Content-Type": "application/json"
+    },
+
+    timeout: 60000
+   }
+  );
+
+  const answer =
+   response.data?.choices?.[0]?.message?.content;
+
+  if (!answer)
+   throw new Error("Réponse vide du serveur IA.");
+
+  history.push({
+   role: "assistant",
+   content: answer
+  });
+
+  while (history.length > MAX_HISTORY) {
+   history.shift();
+  }
+
+  openAIHistory[userID] = history;
+
+  return message.reply(
+   `🐦‍🔥 𝐏𝐇𝐄́𝐍𝐈𝐗 𝐀𝐈\n\n${answer}`,
+   (err, info) => {
+
+    if (err || !info)
+     return;
+
+    global.GoatBot.onReply.set(
+     info.messageID,
+     {
+      commandName,
+      author: userID,
+      messageID: info.messageID
+     }
+    );
+   }
+  );
+
+ }
+ catch (err) {
+
+  history.pop();
+
+  const error =
+   err.response?.data?.error?.message ||
+   err.message ||
+   "Erreur inconnue";
+
+  return message.reply(
+   getLang("error", error)
+  );
+
+ }
+ finally {
+
+  delete openAIUsing[userID];
+
+ }
 }
