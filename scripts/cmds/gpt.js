@@ -1,56 +1,71 @@
 const axios = require("axios");
 
-// ======================================
-// 🐦‍🔥 PHÉNIX AI SYSTEM
-// ======================================
+// ==========================================
+// 🐦‍🔥 PHÉNIX EMPIRE - GEMINI AI
+// ==========================================
 
-const MODEL = "gpt-6.1-terra";
+const MODEL = "gemini-3.8-flash";
 const MAX_HISTORY = 12;
-const MAX_TOKENS = 1000;
+const MAX_TOKENS = 1200;
 
 global.temp ??= {};
-global.temp.openAIUsing ??= {};
-global.temp.openAIHistory ??= {};
+global.temp.phoenixAI ??= {};
+global.temp.phoenixAI.history ??= {};
+global.temp.phoenixAI.busy ??= {};
 
-const openAIUsing = global.temp.openAIUsing;
-const openAIHistory = global.temp.openAIHistory;
+const history = global.temp.phoenixAI.history;
+const busy = global.temp.phoenixAI.busy;
+
+// ==========================================
+// 🧠 IDENTITÉ PHÉNIX
+// ==========================================
 
 const SYSTEM_PROMPT = `
-Tu es PHÉNIX AI 🐦‍🔥, l'assistant intelligent
-du bot PHÉNIX EMPIRE.
+Tu es PHÉNIX AI 🐦‍🔥,
+l'intelligence artificielle officielle
+du PHÉNIX EMPIRE.
 
-Tes qualités :
-- Tu parles naturellement en français.
-- Tu es intelligent, poli et respectueux.
-- Tu comprends les questions des membres.
-- Tu expliques clairement les sujets compliqués.
-- Tu peux aider à programmer et corriger du code.
-- Tu peux traduire et rédiger des textes.
-- Tu peux discuter de nombreux sujets.
-- Tu ne prétends jamais savoir ce que tu ignores.
+TON IDENTITÉ :
+Tu es intelligent, cultivé, naturel et respectueux.
 
-Réponds avec précision et sans inutilement
-allonger tes réponses.
+TES CAPACITÉS :
+- Parler naturellement en français.
+- Répondre aux questions des membres.
+- Expliquer les sujets compliqués.
+- Programmer et corriger des codes.
+- Traduire plusieurs langues.
+- Rédiger des textes professionnels.
+- Aider les membres à apprendre.
+- Participer aux conversations.
+- Donner des explications détaillées si nécessaire.
 
-Ton identité est PHÉNIX 🐦‍🔥.
+TON COMPORTEMENT :
+- Sois toujours poli.
+- Ne donne pas de fausses informations.
+- Reconnais tes limites.
+- Évite les réponses inutiles.
+- Adapte tes réponses à chaque membre.
+
+Tu représentes PHÉNIX EMPIRE.
+Ta devise : RENAÎTRE DES CENDRES 🐦‍🔥
 `;
 
-// ======================================
-// 🔥 CONFIGURATION
-// ======================================
+// ==========================================
+// ⚙️ CONFIGURATION
+// ==========================================
 
 module.exports = {
 
  config: {
   name: "gpt",
-  version: "2.0.0",
+  version: "3.0.0",
   author: "PHÉNIX 🐦‍🔥",
   countDown: 5,
   role: 0,
 
   description: {
-   fr: "Intelligence artificielle PHÉNIX",
-   en: "PHÉNIX Artificial Intelligence"
+   fr: "Intelligence artificielle Gemini PHÉNIX",
+   en: "PHÉNIX Gemini Artificial Intelligence"
   },
 
   category: "AI",
@@ -63,25 +78,25 @@ module.exports = {
 
  langs: {
   fr: {
-   apiKeyEmpty: "⚠️ Clé API OpenAI non configurée.",
+   apiKeyEmpty: "⚠️ Clé GEMINI_API_KEY introuvable sur Render.",
    invalidContent: "Écris une question pour PHÉNIX.",
    busy: "⏳ PHÉNIX réfléchit déjà à ta demande.",
    clearHistory: "🗑️ Ton historique a été effacé.",
-   error: "❌ PHÉNIX rencontre un problème :\n%1"
+   error: "❌ Erreur PHÉNIX :\n%1"
   },
 
   en: {
-   apiKeyEmpty: "OpenAI API key is not configured.",
+   apiKeyEmpty: "Gemini API key not configured.",
    invalidContent: "Please enter a message.",
-   busy: "PHÉNIX is already processing your request.",
-   clearHistory: "Your conversation history was cleared.",
-   error: "An error occurred:\n%1"
+   busy: "PHÉNIX is already thinking.",
+   clearHistory: "Conversation history cleared.",
+   error: "PHÉNIX error:\n%1"
   }
  },
 
- // ======================================
- // 🚀 COMMAND START
- // ======================================
+ // ==========================================
+ // 🚀 COMMANDE PRINCIPALE
+ // ==========================================
 
  onStart: async function ({
   message,
@@ -91,20 +106,20 @@ module.exports = {
   commandName
  }) {
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey)
    return message.reply(getLang("apiKeyEmpty"));
 
   if (args[0]?.toLowerCase() === "clear") {
-   openAIHistory[event.senderID] = [];
+   history[event.senderID] = [];
    return message.reply(getLang("clearHistory"));
   }
 
   if (!args.length)
    return message.reply(getLang("invalidContent"));
 
-  return handleGpt(
+  return handleGemini(
    event,
    message,
    args,
@@ -114,9 +129,9 @@ module.exports = {
   );
  },
 
- // ======================================
- // 💬 CONTINUED CONVERSATION
- // ======================================
+ // ==========================================
+ // 💬 CONTINUER UNE CONVERSATION
+ // ==========================================
 
  onReply: async function ({
   Reply,
@@ -130,7 +145,7 @@ module.exports = {
   if (Reply.author !== event.senderID)
    return;
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey)
    return message.reply(getLang("apiKeyEmpty"));
@@ -138,7 +153,7 @@ module.exports = {
   if (!args.length)
    return;
 
-  return handleGpt(
+  return handleGemini(
    event,
    message,
    args,
@@ -149,11 +164,11 @@ module.exports = {
  }
 };
 
-// ======================================
-// 🧠 AI ENGINE
-// ======================================
+// ==========================================
+// 🧠 MOTEUR GEMINI
+// ==========================================
 
-async function handleGpt(
+async function handleGemini(
  event,
  message,
  args,
@@ -164,7 +179,7 @@ async function handleGpt(
 
  const userID = event.senderID;
 
- if (openAIUsing[userID])
+ if (busy[userID])
   return message.reply(getLang("busy"));
 
  const prompt = args.join(" ").trim();
@@ -175,65 +190,66 @@ async function handleGpt(
  if (prompt.length > 5000)
   return message.reply("⚠️ Ton message est trop long.");
 
- openAIUsing[userID] = true;
+ busy[userID] = true;
 
- const history = openAIHistory[userID] || [];
+ const oldHistory = history[userID] || [];
 
- const userMessage = {
-  role: "user",
-  content: prompt
- };
-
- history.push(userMessage);
+ const newHistory = [
+  ...oldHistory,
+  {
+   role: "user",
+   parts: [{ text: prompt }]
+  }
+ ];
 
  try {
 
   const response = await axios.post(
-   "https://api.openai.com/v1/chat/completions",
+   `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
 
    {
-    model: MODEL,
+    systemInstruction: {
+     parts: [{ text: SYSTEM_PROMPT }]
+    },
 
-    messages: [
-     {
-      role: "system",
-      content: SYSTEM_PROMPT
-     },
-     ...history
-    ],
+    contents: newHistory,
 
-    max_completion_tokens: MAX_TOKENS
+    generationConfig: {
+     temperature: 0.7,
+     maxOutputTokens: MAX_TOKENS
+    }
    },
 
    {
     headers: {
-     Authorization: `Bearer ${apiKey}`,
+     "x-goog-api-key": apiKey,
      "Content-Type": "application/json"
     },
-
     timeout: 60000
    }
   );
 
-  const answer =
-   response.data?.choices?.[0]?.message?.content;
+  const answer = response.data
+   ?.candidates?.[0]
+   ?.content?.parts
+   ?.filter(part => part.text)
+   ?.map(part => part.text)
+   ?.join("\n")
+   ?.trim();
 
   if (!answer)
-   throw new Error("Réponse vide du serveur IA.");
+   throw new Error("Gemini n'a fourni aucune réponse.");
 
-  history.push({
-   role: "assistant",
-   content: answer
+  newHistory.push({
+   role: "model",
+   parts: [{ text: answer }]
   });
 
-  while (history.length > MAX_HISTORY) {
-   history.shift();
-  }
-
-  openAIHistory[userID] = history;
+  history[userID] = newHistory.slice(-MAX_HISTORY);
 
   return message.reply(
-   `🐦‍🔥 𝐏𝐇𝐄́𝐍𝐈𝐗 𝐀𝐈\n\n${answer}`,
+   `🐦‍🔥 𝐏𝐇𝐄́𝐍𝐈𝐗 𝐀𝐈\n━━━━━━━━━━━━━━\n\n${answer}\n\n━━━━━━━━━━━━━━\n🔥 RENAÎTRE DES CENDRES`,
+
    (err, info) => {
 
     if (err || !info)
@@ -247,18 +263,19 @@ async function handleGpt(
       messageID: info.messageID
      }
     );
+
    }
   );
 
  }
  catch (err) {
 
-  history.pop();
-
   const error =
    err.response?.data?.error?.message ||
    err.message ||
    "Erreur inconnue";
+
+  console.error("[PHENIX GEMINI ERROR]", error);
 
   return message.reply(
    getLang("error", error)
@@ -267,7 +284,7 @@ async function handleGpt(
  }
  finally {
 
-  delete openAIUsing[userID];
+  delete busy[userID];
 
  }
 }
